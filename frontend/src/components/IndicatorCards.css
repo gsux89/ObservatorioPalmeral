@@ -1,0 +1,77 @@
+.indicator-cards {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.ic-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gray-500);
+  margin-bottom: 10px;
+}
+
+.ic-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ic-card {
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ic-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ic-card__code {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.ic-trend {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ic-trend--up    { color: #16a34a; }
+.ic-trend--down  { color: #dc2626; }
+.ic-trend--neutral { color: var(--gray-400); }
+
+.ic-card__value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--gray-900);
+  line-height: 1;
+  margin: 2px 0;
+}
+
+.ic-card__bar-track {
+  height: 4px;
+  background: var(--gray-200);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.ic-card__bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.ic-card__footer {
+  display: flex;
+  align-items: center;
+}

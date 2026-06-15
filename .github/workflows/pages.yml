@@ -1,0 +1,90 @@
+name: Deploy static site to GitHub Pages
+
+# Trigger on pushes to main, or manually from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Allow one concurrent Pages deployment; cancel in-progress runs when a
+# new push arrives so stale deploys never overwrite a newer commit.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+
+  # ── Build ────────────────────────────────────────────────────────────────────
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── Python: export static data files ─────────────────────────────────────
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Install Python export dependencies
+        # Minimal set — just enough to read parquets, GeoPackages, and YAML.
+        # GDAL/geopandas only needed when .gpkg indicator files exist.
+        run: |
+          pip install --upgrade pip
+          pip install pandas pyarrow pyyaml
+          pip install geopandas || echo "geopandas install failed — GeoJSON layers will be attribute-only"
+
+      - name: Export static data
+        # Reads data/outputs/indicators/, data/outputs/alerts/, data/catalogue.yaml
+        # Writes frontend/public/data/*.json and frontend/public/data/**/*.json
+        # Runs even when data/ is empty — produces empty-state stub files.
+        run: python scripts/export_static.py
+
+      # ── Node: build the Vite/React frontend ──────────────────────────────────
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Build
+        run: npm run build
+        working-directory: frontend
+        env:
+          # Static mode: api.ts reads /data/*.json files instead of calling backend.
+          VITE_STATIC_MODE: 'true'
+          # GitHub Pages serves from https://<user>.github.io/<repo>/ so all
+          # asset and data-file paths must be relative to the repo sub-path.
+          VITE_BASE_PATH: '/${{ github.event.repository.name }}/'
+
+      # ── Upload Pages artifact ─────────────────────────────────────────────────
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  # ── Deploy ───────────────────────────────────────────────────────────────────
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

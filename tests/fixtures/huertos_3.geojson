@@ -1,0 +1,47 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"huerto_id": "HRT-0001", "name": "Huerto Norte"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-0.7080, 38.2616],
+          [-0.7077, 38.2616],
+          [-0.7077, 38.2625],
+          [-0.7080, 38.2625],
+          [-0.7080, 38.2616]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {"huerto_id": "HRT-0002", "name": "Huerto Centro"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-0.7077, 38.2616],
+          [-0.7074, 38.2616],
+          [-0.7074, 38.2625],
+          [-0.7077, 38.2625],
+          [-0.7077, 38.2616]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {"huerto_id": "HRT-0003", "name": "Huerto Sur"},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [-0.7074, 38.2616],
+          [-0.7071, 38.2616],
+          [-0.7071, 38.2625],
+          [-0.7074, 38.2625],
+          [-0.7074, 38.2616]
+        ]]
+      }
+    }
+  ]
+}

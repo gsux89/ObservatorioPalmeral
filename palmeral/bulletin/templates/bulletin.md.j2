@@ -1,0 +1,226 @@
+{%- if is_placeholder -%}
+> ⚠️ **BOLETÍN DE PLANTILLA — SIN DATOS REALES**
+>
+> No se encontraron datos de salida procesados para el período **{{ period }}**.
+> Los valores y gráficos mostrados son **ficticios** y sirven únicamente para
+> ilustrar el formato del boletín.
+> Ejecute el pipeline de indicadores (`palmeral-composite`, `palmeral-alerts`)
+> para generar un boletín con datos reales.
+
+---
+{%- endif %}
+
+# Boletín Mensual del Palmeral de Elche — {{ period_label }}
+
+**Período de referencia:** {{ period }}
+**Generado:** {{ generated_at }}
+**Fuente de datos:** Sentinel-2 (Copernicus) · Landsat (USGS) · ERA5-Land (CDS)
+**Herramienta:** Observatorio del Palmeral · EUPL-1.2
+
+> *Los indicadores son estimaciones derivadas de imágenes de satélite.
+> Incorporan incertidumbre debida a cobertura nubosa, corrección atmosférica
+> y resolución espacial (10–30 m/píxel). No sustituyen la inspección directa
+> ni la opinión de técnicos agronómicos. Los valores son relativos a las
+> condiciones históricas del palmeral y no a estándares absolutos externos.*
+
+---
+
+## Resumen ejecutivo
+
+{{ interp_iep }}
+
+| Indicador | Media ± desv. | P10–P90 | Cambio mensual | Fiabilidad |
+|-----------|:---:|:---:|:---:|:---:|
+| **IEP** — Estado general | {{ iep.mean_str }} ± {{ iep.std_str }} | {{ iep.range_str }} | {{ iep.change_str }} | {{ iep.reliability_str }} |
+| **IVP** — Vitalidad | {{ ivp.mean_str }} ± {{ ivp.std_str }} | {{ ivp.range_str }} | {{ ivp.change_str }} | {{ ivp.reliability_str }} |
+| **IEH** — Estrés hídrico | {{ ieh.mean_str }} ± {{ ieh.std_str }} | {{ ieh.range_str }} | {{ ieh.change_str }} | {{ ieh.reliability_str }} |
+| **IET** — Estrés térmico | {{ iet.mean_str }} ± {{ iet.std_str }} | {{ iet.range_str }} | {{ iet.change_str }} | {{ iet.reliability_str }} |
+
+*↑ mayor = mejor para IVP e IEP. ↑ mayor = peor para IEH e IET.*
+*Media calculada solo sobre huertos con incertidumbre < 0,40.*
+
+**Cobertura:** {{ n_huertos_reliable }} de {{ n_huertos }} huertos con datos fiables ({{ pct_reliable }}%).
+
+---
+
+## 1. Estado del palmeral por categoría (IEP)
+
+{{ interp_iep_distribution }}
+
+| Categoría | N.º de huertos | % del total |
+|-----------|:---:|:---:|
+| 🟢 Buen estado (IEP ≥ 0,70) | {{ iep.status_counts.good }} | {{ iep.status_pct.good }}% |
+| 🟡 Vigilancia (0,50–0,70) | {{ iep.status_counts.watch }} | {{ iep.status_pct.watch }}% |
+| 🟠 Preocupación (0,30–0,50) | {{ iep.status_counts.concern }} | {{ iep.status_pct.concern }}% |
+| 🔴 Crítico (< 0,30) | {{ iep.status_counts.critical }} | {{ iep.status_pct.critical }}% |
+
+{% if fig_distribution %}
+![Distribución de estado por huerto]({{ fig_distribution }})
+{% else %}
+*[Gráfico de distribución no disponible]*
+{% endif %}
+
+---
+
+## 2. Análisis por indicador
+
+### 2.1 Vitalidad — IVP
+
+{{ interp_ivp }}
+
+### 2.2 Estrés hídrico — IEH
+
+{{ interp_ieh }}
+
+### 2.3 Estrés térmico — IET
+
+{{ interp_iet }}
+
+---
+
+## 3. Tendencias históricas
+
+{% if fig_trend %}
+![Evolución histórica de los indicadores]({{ fig_trend }})
+{% else %}
+*[Gráfico de tendencias no disponible — se requieren datos de múltiples períodos]*
+{% endif %}
+
+{{ interp_trend }}
+
+---
+
+## 4. Zonas prioritarias de inspección de campo
+
+{{ interp_alerts }}
+
+{% if top_alerts %}
+| Rango | Huerto | Tipo de alerta | Puntuación | Verificar |
+|:---:|---|---|:---:|:---:|
+{% for a in top_alerts -%}
+| {{ a.rank }} | `{{ a.unit_id }}` | {{ a.alert_type_es }} | {{ "%.2f"|format(a.priority_score) }} | {{ "⚠️ Sí" if a.needs_verification else "No" }} |
+{% endfor %}
+
+*Puntuación = severidad × confianza (1 − incertidumbre). Rango 1 = mayor prioridad.*
+
+{% for a in top_alerts[:5] %}
+**{{ a.rank }}. `{{ a.unit_id }}`** — {{ a.alert_type_es }}
+: {{ a.why }}
+{% if a.needs_verification %}
+  > ⚠️ Incertidumbre elevada — verificar en campo antes de actuar.
+{% endif %}
+{% endfor %}
+{% else %}
+*No se identificaron zonas de alerta para este período.*
+{% endif %}
+
+{% if fig_map_alerts %}
+![Mapa de zonas de alerta]({{ fig_map_alerts }})
+{% else %}
+*[Mapa de alertas no disponible — se requiere GeoPackage para el período]*
+{% endif %}
+
+---
+
+## 5. Mapa de estado general
+
+{% if fig_map_status %}
+![Mapa de estado IEP del palmeral]({{ fig_map_status }})
+{% else %}
+*[Mapa de estado no disponible — se requiere GeoPackage para el período]*
+{% endif %}
+
+---
+
+## 6. Cambios notables respecto al período anterior
+
+{% if prev_period %}
+Comparación con **{{ prev_period_label }}**:
+
+- **Mejoraron de categoría:** {{ n_improved }} huerto(s)
+- **Empeoraron de categoría:** {{ n_declined }} huerto(s)
+- **Sin cambio de categoría:** {{ n_unchanged }} huerto(s)
+
+{% if top_improvers %}
+**Principales mejoras (IEP):**
+
+| Huerto | Cambio IEP | Estado anterior → actual |
+|---|:---:|---|
+{% for h in top_improvers -%}
+| `{{ h.unit_id }}` | {{ h.change_str }} | {{ h.prev_status }} → {{ h.curr_status }} |
+{% endfor %}
+{% endif %}
+
+{% if top_decliners %}
+**Principales descensos (IEP):**
+
+| Huerto | Cambio IEP | Estado anterior → actual |
+|---|:---:|---|
+{% for h in top_decliners -%}
+| `{{ h.unit_id }}` | {{ h.change_str }} | {{ h.prev_status }} → {{ h.curr_status }} |
+{% endfor %}
+{% endif %}
+
+{% else %}
+*No hay datos del período anterior disponibles para comparación.*
+{% endif %}
+
+---
+
+## 7. Calidad de los datos
+
+{{ interp_quality }}
+
+| Métrica | Valor |
+|---------|:---:|
+| Incertidumbre media del conjunto (IEP) | {{ iep.mean_uncertainty_str }} |
+| Huertos con datos fiables | {{ n_huertos_reliable }} / {{ n_huertos }} ({{ pct_reliable }}%) |
+| Huertos con incertidumbre ≥ 0,40 | {{ n_low_quality }} |
+| Fuente espectral principal | Sentinel-2 L2A |
+| Fuente térmica principal | Landsat 8/9 C2 L2 |
+| Resolución espacial | 10–30 m/píxel |
+
+> Los registros con incertidumbre ≥ 0,40 están marcados como *no fiables* y
+> **no se incluyen en los promedios** de este boletín. Se recomienda verificación
+> en campo antes de tomar decisiones de gestión sobre estos huertos.
+
+---
+
+## Aviso metodológico
+
+Este boletín es generado automáticamente a partir de imágenes de satélite
+procesadas por el **Observatorio del Palmeral de Elche**.
+
+**Limitaciones importantes:**
+
+- **Índices relativos:** IVP, IEH, IET e IEP son índices adimensionales
+  calibrados para el Palmeral de Elche. No son comparables con valores
+  absolutos de otras metodologías.
+- **Incertidumbre atmosférica:** la corrección atmosférica (Sen2Cor / USGS)
+  introduce errores de ±5–10 % en las reflectancias, que se propagan a todos
+  los indicadores.
+- **Cobertura nubosa:** los meses con nubes persistentes producen menos
+  píxeles válidos, elevando la incertidumbre. Un mes con < 50 % de píxeles
+  válidos por huerto se marca automáticamente como no fiable.
+- **Resolución espacial:** huertos de área pequeña (< ~10 píxeles a 10 m)
+  tienen mayor variabilidad estadística.
+- **Baseline temporal:** IVP e IET requieren ≥ 12 meses de historia para
+  calcular la componente de anomalía; en períodos tempranos, este componente
+  se sustituye por la señal absoluta.
+- **No sustitución de inspección:** este boletín es una herramienta de apoyo
+  a la decisión. Las zonas marcadas como críticas o de alerta requieren
+  confirmación en campo antes de cualquier intervención.
+
+**Fuentes de datos:**
+
+| Dataset | Proveedor | Resolución | Licencia |
+|---|---|---|---|
+| Sentinel-2 L2A | ESA / Copernicus | 10–20 m, mensual | Open |
+| Landsat 8/9 C2 L2 | USGS | 30 m, mensual | Open |
+| ERA5-Land | ECMWF / CDS | ~9 km, mensual | CC-BY 4.0 |
+| Huertos Palmeral | Ajuntament d'Elx | n/a | por determinar |
+
+*Código fuente: EUPL-1.2. Boletín: Creative Commons BY-SA 4.0.*
+
+---
+*Generado por `palmeral-bulletin` · {{ generated_at }}*

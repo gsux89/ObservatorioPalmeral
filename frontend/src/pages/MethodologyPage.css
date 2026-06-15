@@ -1,0 +1,294 @@
+.meth-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--white);
+}
+
+/* ── Navigation ────────────────────────────────────────────────────────────── */
+
+.meth-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  background: var(--green-900);
+  color: var(--white);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.meth-back-btn {
+  background: none;
+  border: none;
+  color: var(--green-200);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.meth-back-btn:hover {
+  color: var(--white);
+  background: rgba(255,255,255,0.12);
+}
+
+.meth-back-btn:focus-visible {
+  outline: 2px solid var(--green-200);
+  outline-offset: 2px;
+}
+
+.meth-nav__title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ── Content ───────────────────────────────────────────────────────────────── */
+
+.meth-content {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  width: 100%;
+}
+
+.meth-content:focus {
+  outline: none;
+}
+
+/* ── Sections ──────────────────────────────────────────────────────────────── */
+
+.meth-section {
+  margin-bottom: 40px;
+}
+
+.meth-section--attribution {
+  border-top: 1px solid var(--gray-200);
+  padding-top: 24px;
+}
+
+.meth-h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--green-900);
+  margin-bottom: 14px;
+  line-height: 1.3;
+}
+
+.meth-section p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--gray-700);
+  margin-bottom: 12px;
+}
+
+.meth-section p:last-child {
+  margin-bottom: 0;
+}
+
+.meth-section em {
+  font-style: italic;
+}
+
+.meth-section code {
+  font-family: 'SF Mono', Consolas, monospace;
+  font-size: 13px;
+  background: var(--gray-100);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--gray-800);
+}
+
+/* ── Callouts ──────────────────────────────────────────────────────────────── */
+
+.meth-callout {
+  padding: 14px 18px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 28px;
+}
+
+.meth-callout--warn {
+  background: #fffbeb;
+  border-left: 4px solid #d97706;
+  color: #78350f;
+}
+
+.meth-callout--info {
+  background: #eff6ff;
+  border-left: 4px solid #3b82f6;
+  color: #1e3a5f;
+  margin-top: 16px;
+}
+
+/* ── Lists ─────────────────────────────────────────────────────────────────── */
+
+.meth-list {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.meth-list li {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--gray-700);
+}
+
+.meth-list--attribution li {
+  font-size: 13px;
+  color: var(--gray-600);
+}
+
+/* ── Indicator cards ────────────────────────────────────────────────────────── */
+
+.meth-indicator-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.meth-indicator-card {
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: var(--gray-50);
+}
+
+.meth-indicator-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.meth-indicator-card__code {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.meth-indicator-card--ivp .meth-indicator-card__code { color: #0d9488; }
+.meth-indicator-card--ieh .meth-indicator-card__code { color: #2563eb; }
+.meth-indicator-card--iet .meth-indicator-card__code { color: #dc2626; }
+.meth-indicator-card--iep .meth-indicator-card__code { color: #16a34a; }
+
+.meth-indicator-card__direction {
+  font-size: 10px;
+  color: var(--gray-500);
+}
+
+.meth-indicator-card__direction--stress {
+  color: #b45309;
+}
+
+.meth-indicator-card__name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-800);
+  margin-bottom: 6px;
+  line-height: 1.3;
+}
+
+.meth-indicator-card__desc {
+  font-size: 12px;
+  color: var(--gray-600);
+  line-height: 1.55;
+}
+
+/* ── Alert methodology list ─────────────────────────────────────────────────── */
+
+.meth-alert-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.meth-alert-item {
+  background: var(--gray-50);
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.meth-alert-item dt {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  letter-spacing: 0.02em;
+}
+
+.meth-alert-item dd {
+  font-size: 13px;
+  color: var(--gray-600);
+  line-height: 1.5;
+}
+
+.meth-alert-item__type { color: var(--gray-700); }
+.meth-alert-item__type--veg  { color: #16a34a; }
+.meth-alert-item__type--iet  { color: #dc2626; }
+.meth-alert-item__type--ieh  { color: #2563eb; }
+.meth-alert-item__type--comp { color: #7c3aed; }
+
+/* ── Limitation cards ───────────────────────────────────────────────────────── */
+
+.meth-limit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.meth-limit-card {
+  border: 1px solid #fde68a;
+  border-radius: 10px;
+  padding: 14px 16px;
+  background: #fffbeb;
+}
+
+.meth-limit-card__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #78350f;
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+
+.meth-limit-card p {
+  font-size: 13px !important;
+  color: #92400e !important;
+  line-height: 1.55 !important;
+  margin-bottom: 0 !important;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 600px) {
+  .meth-content {
+    padding: 20px 16px 48px;
+  }
+
+  .meth-h2 {
+    font-size: 18px;
+  }
+
+  .meth-indicator-grid,
+  .meth-limit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .meth-nav {
+    padding: 10px 16px;
+  }
+}

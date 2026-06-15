@@ -1,0 +1,16 @@
+.cb {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.cb--high   { background: #dcfce7; color: #166534; }
+.cb--ok     { background: #d1fae5; color: #065f46; }
+.cb--warn   { background: #fef9c3; color: #854d0e; }
+.cb--low    { background: #fee2e2; color: #991b1b; }
+.cb--unknown{ background: #f3f4f6; color: #6b7280; }

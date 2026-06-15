@@ -1,0 +1,50 @@
+.time-slider {
+  flex-shrink: 0;
+  padding: 10px 16px 12px;
+  background: var(--white);
+  border-top: 1px solid var(--gray-200);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.time-slider__labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--gray-500);
+}
+
+.time-slider__current {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--green-900);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.time-slider__edge {
+  font-size: 10px;
+}
+
+.time-slider__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green-600);
+  animation: ts-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes ts-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.2; }
+}
+
+.time-slider__input {
+  width: 100%;
+  accent-color: var(--green-700);
+  cursor: pointer;
+}

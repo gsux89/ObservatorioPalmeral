@@ -1,0 +1,185 @@
+.layer-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  flex: 1;
+}
+
+/* ── Section ─────────────────────────────────────────────────────────────── */
+
+.ls-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.ls-section--muted {
+  background: var(--gray-100);
+}
+
+.ls-section__title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gray-500);
+  margin-bottom: 10px;
+}
+
+/* ── Code buttons ────────────────────────────────────────────────────────── */
+
+.ls-code-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ls-code-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.ls-code-btn:hover:not(.ls-code-btn--disabled) {
+  border-color: var(--green-500);
+  background: var(--green-50);
+}
+
+.ls-code-btn--active {
+  border-color: var(--green-700);
+  background: var(--green-50);
+}
+
+.ls-code-btn--disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ls-code-btn__code {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--green-900);
+}
+
+.ls-code-btn--active .ls-code-btn__code {
+  color: var(--green-700);
+}
+
+.ls-code-btn__label {
+  font-size: 10px;
+  color: var(--gray-500);
+  line-height: 1.2;
+}
+
+/* ── Period select ───────────────────────────────────────────────────────── */
+
+.ls-select {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  color: var(--gray-900);
+  background: var(--white);
+  cursor: pointer;
+  appearance: auto;
+}
+
+.ls-select:focus {
+  outline: 2px solid var(--green-500);
+  outline-offset: 1px;
+}
+
+/* ── Layer list ──────────────────────────────────────────────────────────── */
+
+.ls-layer-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ls-layer-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ls-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ls-toggle__input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* Custom toggle track */
+.ls-toggle__track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--gray-300);
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+
+.ls-toggle__track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--white);
+  transition: transform 0.15s;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+
+.ls-toggle__input:checked ~ .ls-toggle__track {
+  background: var(--green-700);
+}
+
+.ls-toggle__input:checked ~ .ls-toggle__track::after {
+  transform: translateX(14px);
+}
+
+.ls-layer-item__label {
+  font-size: 13px;
+  color: var(--gray-900);
+  line-height: 1.3;
+}
+
+.ls-layer-item__meta {
+  font-size: 11px;
+  color: var(--gray-500);
+  padding-left: 40px;
+}
+
+/* ── Misc ────────────────────────────────────────────────────────────────── */
+
+.ls-empty {
+  font-size: 13px;
+  color: var(--gray-500);
+  font-style: italic;
+}
+
+.ls-info {
+  font-size: 11px;
+  color: var(--gray-500);
+}

@@ -1,0 +1,60 @@
+services:
+
+  # ── Backend: FastAPI + geospatial stack ──────────────────────────────────────
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: palmeral-backend
+    restart: unless-stopped
+    env_file:
+      - .env          # must exist; copy from .env.example
+    environment:
+      # These override .env values so the container always has sane defaults
+      PALMERAL_DATA_ROOT: /app
+      PALMERAL_HOST: "0.0.0.0"
+      PALMERAL_PORT: "8000"
+    volumes:
+      # Mount the data directory so the API reads precomputed outputs and
+      # persists the observations SQLite database across restarts.
+      - ./data:/app/data
+    networks:
+      - palmeral
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    # The backend port is intentionally NOT exposed to the host.
+    # All external access goes through the nginx frontend proxy.
+    # Uncomment the line below for direct API access (e.g. debugging):
+    # ports:
+    #   - "${PALMERAL_API_PORT:-8000}:8000"
+
+  # ── Frontend: Vite/React → nginx ─────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Empty string → nginx proxies /api at runtime (recommended).
+        # Set to a full URL only when backend and frontend are on separate hosts.
+        VITE_API_BASE_URL: ""
+    container_name: palmeral-frontend
+    restart: unless-stopped
+    ports:
+      - "${PALMERAL_FRONTEND_PORT:-3000}:80"
+    networks:
+      - palmeral
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  palmeral:
+    driver: bridge

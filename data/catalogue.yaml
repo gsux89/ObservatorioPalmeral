@@ -1,0 +1,405 @@
+# data/catalogue.yaml
+# Machine-readable catalogue of all datasets consumed and produced by the
+# Observatorio del Palmeral de Elche pipeline.
+#
+# Schema is validated by palmeral/utils/catalogue.py against CatalogueEntry.
+# Fields:
+#   id            — unique kebab-case identifier
+#   title         — short human-readable title
+#   description   — one-sentence description
+#   type          — eo_source | climate | ancillary | processed | output
+#   source        — data provider name
+#   source_url    — canonical download or API URL
+#   format        — COG | GeoPackage | Parquet | GeoJSON | GML | NetCDF | JSON
+#   cadence       — monthly | annual | static | on-demand
+#   spatial_unit  — what each feature/pixel represents
+#   path_pattern  — file path template; {YYYY-MM} is a period placeholder
+#   indicator_codes — list of IVP | IEH | IET | IEP this dataset contributes to
+#   license       — SPDX expression or plain name
+#   license_url   — URL to licence text
+#   status        — now (in scope for v1) | later (deferred)
+#   notes         — caveats, known issues, access notes
+
+version: "1.0"
+
+datasets:
+
+  # ── EO Sources ──────────────────────────────────────────────────────────────
+
+  - id: sentinel2-l2a
+    title: Sentinel-2 Level-2A Surface Reflectance
+    description: >
+      Multispectral surface reflectance at 10/20 m from the Sentinel-2A/B
+      constellation. Used to compute NDVI (IVP) and NDWI (IEH) per huerto.
+    type: eo_source
+    source: Copernicus / Element84 Earth Search (STAC)
+    source_url: https://earth-search.aws.element84.com/v1
+    format: COG
+    cadence: monthly
+    spatial_unit: scene
+    path_pattern: data/raw/sentinel2/{YYYY-MM}/*.tif
+    indicator_codes: [IVP, IEH]
+    license: Copernicus Data Licence (open, free, worldwide)
+    license_url: https://sentinel.esa.int/documents/247904/690755/Sentinel_Data_Legal_Notice
+    status: now
+    notes: >
+      Bands used: B03 (green), B04 (red), B08 (NIR), B11 (SWIR) for NDVI/NDWI.
+      Cloud-shadow masking via SCL band. Revisit ~5 days; monthly composites
+      use median aggregation. Cloud cover over Elche averages ~20% — usable
+      composites expected in most months but gaps are possible Nov–Feb.
+
+  - id: landsat-c2-l2
+    title: Landsat 8/9 Collection 2 Level-2 Surface Temperature
+    description: >
+      Land Surface Temperature (Band ST_B10, 30 m) and quality bands from
+      Landsat 8 and 9. Used to compute the thermal stress indicator (IET).
+    type: eo_source
+    source: USGS / Microsoft Planetary Computer (STAC)
+    source_url: https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2
+    format: COG
+    cadence: monthly
+    spatial_unit: scene
+    path_pattern: data/raw/landsat/{YYYY-MM}/*.tif
+    indicator_codes: [IET]
+    license: USGS public domain (no restrictions)
+    license_url: https://www.usgs.gov/faqs/are-there-any-restrictions-use-or-redistribution-landsat-data
+    status: now
+    notes: >
+      16-day revisit; combined Landsat 8 + 9 gives ~8-day effective revisit.
+      ST_B10 provides LST at 30 m — adequate for most huertos but marginal for
+      very small plots (< 30 × 30 m). STAC collection IDs:
+      landsat-c2-l2 (Planetary Computer).
+      Path/row covering Elche: 199/033 and 199/034.
+
+  # ── Climate / Reanalysis ────────────────────────────────────────────────────
+
+  - id: era5-monthly-precip
+    title: ERA5 Monthly Total Precipitation (standard, ~31 km)
+    description: >
+      Monthly accumulated precipitation from the ERA5 reanalysis at ~31 km
+      resolution. Kept for reference; ERA5-Land (era5land-monthly-precip) at
+      ~9 km is preferred for IEP computation.
+    type: climate
+    source: ECMWF / Copernicus Climate Data Store
+    source_url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means
+    format: NetCDF
+    cadence: monthly
+    spatial_unit: grid_31km
+    path_pattern: data/raw/era5/precip_{YYYY-MM}.nc
+    indicator_codes: [IEP]
+    license: Copernicus Licence to Use Copernicus Products
+    license_url: https://cds.climate.copernicus.eu/api/v2/terms/static/licence-to-use-copernicus-products.pdf
+    status: later
+    notes: >
+      Superseded by era5land-monthly-precip (~9 km) for v1.
+      Variable: total_precipitation (tp), units: metres per month.
+      Single grid cell (~31 km) covers the entire Palmeral AOI.
+
+  - id: era5land-monthly-precip
+    title: ERA5-Land Monthly Total Precipitation (~9 km)
+    description: >
+      Monthly total precipitation from the ERA5-Land reanalysis at ~9 km (0.1°)
+      resolution. Primary precipitation source for the IEP indicator and bulletin.
+    type: climate
+    source: ECMWF / Copernicus Climate Data Store
+    source_url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-monthly-means
+    format: COG
+    cadence: monthly
+    spatial_unit: grid_9km
+    path_pattern: data/processed/precip/precip_era5land_monthly_{YYYY-MM}_composite.tif
+    indicator_codes: [IEP]
+    license: Copernicus Licence to Use Copernicus Products
+    license_url: https://cds.climate.copernicus.eu/api/v2/terms/static/licence-to-use-copernicus-products.pdf
+    status: now
+    notes: >
+      Processed by palmeral.ingest.climate (ERA5LandPrecipAdapter).
+      Raw NetCDF cached at data/raw/era5land/precip_{YYYY-MM}.nc.
+      Variable: total_precipitation (tp). In monthly_averaged_reanalysis the
+      API returns a mean daily rate (m/day); multiply by days_in_month × 1000
+      for mm/month (controlled by climate.era5land.precip_is_daily_rate in config).
+      Anomaly COG: data/processed/precip/precip_anom_era5land_monthly_{YYYY-MM}_composite.tif.
+      AOI time-series: data/processed/timeseries/timeseries_precip_era5land_monthly_aoi.parquet.
+      Spatial note: ≈ 1 pixel covers the entire Palmeral at 9 km — context layer only.
+      Requires cdsapi and ~/.cdsapirc (see pip install 'observatorio-palmeral[era5]').
+
+  - id: chirps-monthly-precip
+    title: CHIRPS v2.0 Monthly Precipitation (~5 km)
+    description: >
+      Monthly total precipitation from CHIRPS v2.0 at ~5 km (0.05°) resolution.
+      Alternative to ERA5-Land; no authentication required.
+    type: climate
+    source: UCSB Climate Hazards Group (CHG)
+    source_url: https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_monthly/cogs/
+    format: COG
+    cadence: monthly
+    spatial_unit: grid_5km
+    path_pattern: data/processed/precip/precip_chirps_monthly_{YYYY-MM}_composite.tif
+    indicator_codes: [IEP]
+    license: CC0 1.0 (public domain)
+    license_url: https://creativecommons.org/publicdomain/zero/1.0/
+    status: now
+    notes: >
+      Processed by palmeral.ingest.climate (CHIRPSAdapter). Data are read via
+      HTTP range requests from UCSB COGs — no auth required.
+      Units: mm/month (native). Coverage: 50°S–50°N, available from 1981.
+      Anomaly COG: data/processed/precip/precip_anom_chirps_monthly_{YYYY-MM}_composite.tif.
+      AOI time-series: data/processed/timeseries/timeseries_precip_chirps_monthly_aoi.parquet.
+      Spatial note: ≈ 1–4 pixels at 5 km over the Palmeral AOI — context layer.
+
+  - id: era5land-monthly-sm
+    title: ERA5-Land Monthly Soil Moisture Layer 1 (0–7 cm, ~9 km)
+    description: >
+      Monthly mean volumetric soil water content in the top 7 cm from ERA5-Land.
+      Context layer for drought characterisation alongside IEP and IET indicators.
+    type: climate
+    source: ECMWF / Copernicus Climate Data Store
+    source_url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-monthly-means
+    format: COG
+    cadence: monthly
+    spatial_unit: grid_9km
+    path_pattern: data/processed/sm/sm_era5land_monthly_{YYYY-MM}_composite.tif
+    indicator_codes: []
+    license: Copernicus Licence to Use Copernicus Products
+    license_url: https://cds.climate.copernicus.eu/api/v2/terms/static/licence-to-use-copernicus-products.pdf
+    status: now
+    notes: >
+      Processed by palmeral.ingest.climate (ERA5LandSMAdapter).
+      Variable: volumetric_soil_water_layer_1 (swvl1), units: m³/m³.
+      Typical range: 0.02 (very dry) to ~0.45 (field capacity for clay loam).
+      Raw NetCDF cached at data/raw/era5land/sm_{YYYY-MM}.nc.
+      Anomaly COG: data/processed/sm/sm_anom_era5land_monthly_{YYYY-MM}_composite.tif.
+      AOI time-series: data/processed/timeseries/timeseries_sm_era5land_monthly_aoi.parquet.
+      Placeholder adapters for SMAP and SMOS exist in palmeral.ingest.climate.
+      Sentinel-1 backscatter soil moisture proxy is deferred to a later phase.
+      Requires cdsapi and ~/.cdsapirc.
+
+  - id: era5-monthly-t2m
+    title: ERA5 Monthly Mean 2 m Temperature
+    description: >
+      Monthly mean 2 m air temperature from ERA5. Used as a contextual variable
+      alongside LST (IET) to separate urban heat island effects from regional
+      warming.
+    type: climate
+    source: ECMWF / Copernicus Climate Data Store
+    source_url: https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means
+    format: NetCDF
+    cadence: monthly
+    spatial_unit: grid_31km
+    path_pattern: data/raw/era5/t2m_{YYYY-MM}.nc
+    indicator_codes: [IET]
+    license: Copernicus Licence to Use Copernicus Products
+    license_url: https://cds.climate.copernicus.eu/api/v2/terms/static/licence-to-use-copernicus-products.pdf
+    status: now
+    notes: >
+      Variable: 2m_temperature (t2m), units: Kelvin. Subtract 273.15 for °C.
+      Used only as contextual metadata in the bulletin — not a primary indicator input.
+
+  # ── Ancillary / Boundary ────────────────────────────────────────────────────
+
+  - id: huertos-palmeral
+    title: Huerto (Orchard) Polygons
+    description: >
+      Individual orchard polygon layer for the Palmeral de Elche.
+      Primary spatial unit for all indicator computation.
+    type: ancillary
+    source: Ajuntament d'Elx / Plan Especial de Protección del Palmeral (PEPPA)
+    source_url: null
+    format: GeoPackage
+    cadence: static
+    spatial_unit: huerto
+    path_pattern: data/raw/ancillary/huertos_palmeral.gpkg
+    indicator_codes: [IVP, IEH, IET, IEP]
+    license: TBD — verify with Ajuntament d'Elx before redistribution
+    license_url: null
+    status: now
+    notes: >
+      CRITICAL: not yet obtained. Contact urbanisme@elx.es or the UNESCO site
+      manager. SIGPAC (sigpac.mapa.gob.es) is a partial fallback but does not
+      preserve individual huerto boundaries. Required column: huerto_id (stable ID).
+
+  - id: elche-municipio
+    title: Elche Municipal Boundary
+    description: >
+      Polygon of the Elche / Elx municipality (INE code 03065).
+      Used as a fallback clip extent and context layer.
+    type: ancillary
+    source: IGN Centro de Descargas
+    source_url: https://centrodedescargas.cnig.es/CentroDescargas/
+    format: GeoPackage
+    cadence: static
+    spatial_unit: municipio
+    path_pattern: data/raw/ancillary/elche_municipio.gpkg
+    indicator_codes: []
+    license: CC-BY 4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    status: now
+    notes: >
+      Product: "Líneas límite municipales" (municipios_etrs89_recintos.zip).
+      Filter by INE code 03065 after download.
+
+  - id: palmeral-unesco-core
+    title: Palmeral UNESCO Core Zone
+    description: >
+      Polygon of the UNESCO World Heritage designated core zone (Zona núcleo)
+      of the Palmeral de Elche.
+    type: ancillary
+    source: UNESCO World Heritage Centre / Ajuntament d'Elx
+    source_url: https://whc.unesco.org/en/list/930/
+    format: GeoPackage
+    cadence: static
+    spatial_unit: zona_nucleo
+    path_pattern: data/raw/ancillary/palmeral_unesco_core.gpkg
+    indicator_codes: [IVP, IEH, IET, IEP]
+    license: TBD — check UNESCO WHC terms of use
+    license_url: https://whc.unesco.org/en/about/
+    status: now
+    notes: >
+      Not yet obtained. May need to be digitised from the management plan PDF
+      or requested from the Ajuntament d'Elx or Conselleria de Cultura (GVA).
+      Site #930 on the UNESCO World Heritage List.
+
+  - id: palmeral-unesco-buffer
+    title: Palmeral UNESCO Buffer Zone
+    description: >
+      Polygon of the UNESCO buffer zone surrounding the core Palmeral.
+      Optional — sometimes combined with the core zone in a single file.
+    type: ancillary
+    source: UNESCO World Heritage Centre / Ajuntament d'Elx
+    source_url: https://whc.unesco.org/en/list/930/
+    format: GeoPackage
+    cadence: static
+    spatial_unit: zona_tampon
+    path_pattern: data/raw/ancillary/palmeral_unesco_buffer.gpkg
+    indicator_codes: []
+    license: TBD
+    license_url: null
+    status: now
+    notes: >
+      May need to be digitised from the UNESCO nomination dossier. If absent,
+      the pipeline skips this layer without error.
+
+  - id: parcelas-catastro
+    title: Cadastral Parcels (INSPIRE)
+    description: >
+      Cadastral parcel polygons for cross-referencing huerto boundaries with
+      administrative land registry records.
+    type: ancillary
+    source: Sede Electrónica del Catastro (INSPIRE download)
+    source_url: https://www.sedecatastro.gob.es/
+    format: GeoPackage
+    cadence: static
+    spatial_unit: parcela_catastral
+    path_pattern: data/raw/ancillary/parcelas_catastro.gpkg
+    indicator_codes: []
+    license: open non-commercial (verify current Catastro terms)
+    license_url: https://www.catastro.hacienda.gob.es/esp/Servicios/normativa_vigente_catastro.asp
+    status: later
+    notes: >
+      Municipality code 03065. Download INSPIRE GML and convert:
+      ogr2ogr -f GPKG parcelas_catastro.gpkg CP.CadastralParcel.gml
+      Deferred because huerto boundaries are the priority spatial unit.
+
+  # ── Processed Outputs ───────────────────────────────────────────────────────
+
+  - id: processed-ivp-huerto
+    title: IVP — NDVI per Huerto (monthly)
+    description: >
+      Monthly median NDVI zonal statistic per huerto, with uncertainty flags.
+      Primary output of palmeral.indicators.ndvi.
+    type: processed
+    source: sentinel2-l2a
+    source_url: null
+    format: GeoPackage
+    cadence: monthly
+    spatial_unit: huerto
+    path_pattern: data/processed/ndvi/ndvi_s2_monthly_{YYYY-MM}_huerto.gpkg
+    indicator_codes: [IVP]
+    license: CC-BY 4.0 (derived from Copernicus open data)
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    status: now
+    notes: >
+      Long-format time-series in data/processed/timeseries/timeseries_ndvi_s2_monthly_huerto.parquet.
+      Huertos with n_valid_pixels < 5 are flagged is_reliable=False.
+
+  - id: processed-ieh-huerto
+    title: IEH — NDWI per Huerto (monthly)
+    description: >
+      Monthly median NDWI zonal statistic per huerto, indicating water stress.
+      Primary output of palmeral.indicators.ndwi.
+    type: processed
+    source: sentinel2-l2a
+    source_url: null
+    format: GeoPackage
+    cadence: monthly
+    spatial_unit: huerto
+    path_pattern: data/processed/ndwi/ndwi_s2_monthly_{YYYY-MM}_huerto.gpkg
+    indicator_codes: [IEH]
+    license: CC-BY 4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    status: now
+    notes: >
+      Uses bands B03 and B08. Negative NDWI values indicate water stress.
+      Long-format: data/processed/timeseries/timeseries_ndwi_s2_monthly_huerto.parquet.
+
+  - id: processed-iet-huerto
+    title: IET — LST Anomaly per Huerto (monthly)
+    description: >
+      Monthly mean Land Surface Temperature per huerto expressed as an anomaly
+      relative to the 3-year rolling baseline. Primary output of
+      palmeral.indicators.lst.
+    type: processed
+    source: landsat-c2-l2
+    source_url: null
+    format: GeoPackage
+    cadence: monthly
+    spatial_unit: huerto
+    path_pattern: data/processed/lst/lst_l89_monthly_{YYYY-MM}_huerto.gpkg
+    indicator_codes: [IET]
+    license: CC-BY 4.0 (derived from USGS public domain data)
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    status: now
+    notes: >
+      Positive anomaly = warmer than baseline. Baseline requires >= 3 years of
+      data; value_normalized is None until 2022-01 (if processing starts 2019-01).
+      Long-format: data/processed/timeseries/timeseries_lst_l89_monthly_huerto.parquet.
+
+  - id: processed-iep-huerto
+    title: IEP — Precipitation Stress per Huerto (monthly)
+    description: >
+      Monthly precipitation anomaly vs. ERA5 climatological mean (1991–2020),
+      spatially uniform across the AOI and joined to all huertos.
+    type: processed
+    source: era5-monthly-precip
+    source_url: null
+    format: GeoPackage
+    cadence: monthly
+    spatial_unit: huerto
+    path_pattern: data/processed/precip/precip_era5_monthly_{YYYY-MM}_huerto.gpkg
+    indicator_codes: [IEP]
+    license: CC-BY 4.0
+    license_url: https://creativecommons.org/licenses/by/4.0/
+    status: later
+    notes: >
+      Deferred: requires CDS API setup and ERA5 climatology baseline computation.
+      Will be added after IVP, IEH, and IET are operational.
+
+  - id: spatial-units
+    title: Spatial Reference Layers (GeoPackage)
+    description: >
+      Multi-layer GeoPackage containing all spatial reference units:
+      municipal_boundary, unesco_area, buffer_zone, huertos, parcels,
+      analysis_grid. Built by palmeral.process.spatial_units.
+    type: processed
+    source: derived
+    source_url: null
+    format: GeoPackage
+    cadence: static
+    spatial_unit: mixed
+    path_pattern: data/processed/spatial_units.gpkg
+    indicator_codes: []
+    license: derived (inherits most restrictive licence of component layers)
+    license_url: null
+    status: now
+    notes: >
+      All layers in EPSG:25830. Rebuild with:
+      python -m palmeral.process.spatial_units

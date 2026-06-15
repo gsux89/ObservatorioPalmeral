@@ -1,0 +1,150 @@
+# config/config.yaml
+# Central configuration for Observatorio del Palmeral de Elche.
+# All paths are relative to the project root unless noted.
+# Do not commit secrets here. Use a .env file or environment variables for API keys.
+
+# ---------------------------------------------------------------------------
+# Area of Interest
+# ---------------------------------------------------------------------------
+aoi:
+  # Bounding box in EPSG:4326 (lon_min, lat_min, lon_max, lat_max).
+  # Approximate extent of the Palmeral de Elche UNESCO site.
+  # TODO: refine once the official boundary file is obtained.
+  bbox: [-0.720, 38.255, -0.670, 38.280]
+
+  # Path to the authoritative huerto polygon layer (GeoPackage, EPSG:25830).
+  # Obtain from: Ajuntament d'Elx GIS service or UNESCO management plan.
+  # TODO: replace placeholder with actual file once sourced.
+  boundary_file: data/raw/ancillary/huertos_palmeral.gpkg
+
+  # Buffer around AOI bbox applied during scene clipping (metres, EPSG:25830).
+  clip_buffer_m: 500
+
+# ---------------------------------------------------------------------------
+# Coordinate Reference Systems
+# ---------------------------------------------------------------------------
+crs:
+  analysis: "EPSG:25830"   # ETRS89 / UTM zone 30N — all processing happens here
+  web: "EPSG:4326"          # WGS 84 — all outputs/ GeoJSON is reprojected to this
+
+# ---------------------------------------------------------------------------
+# Data paths (relative to project root)
+# ---------------------------------------------------------------------------
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  outputs: data/outputs
+  ancillary: data/raw/ancillary
+
+# ---------------------------------------------------------------------------
+# Processing date range
+# ---------------------------------------------------------------------------
+dates:
+  # First month to process. Sentinel-2 data is available from ~2017.
+  start: "2019-01"
+  # "current" means the most recently completed calendar month.
+  end: "current"
+
+# ---------------------------------------------------------------------------
+# EO source toggles
+# ---------------------------------------------------------------------------
+sources:
+  use_stac: true    # Primary: query public STAC catalogues
+  use_gee: false    # Optional: Google Earth Engine (requires project + auth)
+
+  stac:
+    # Element84 Earth Search (Sentinel-2 L2A, Landsat Collection 2)
+    endpoint: "https://earth-search.aws.element84.com/v1"
+    collections:
+      sentinel2: "sentinel-2-l2a"
+      landsat: "landsat-c2-l2"
+    # Maximum scene-level cloud cover to accept before filtering (0–100).
+    max_cloud_cover: 70
+
+  gee:
+    # GEE project ID (required only when use_gee: true).
+    # Set via environment variable GEE_PROJECT to avoid committing it here.
+    project: null
+    # Collections used when GEE is active.
+    collections:
+      sentinel2: "COPERNICUS/S2_SR_HARMONIZED"
+      landsat8: "LANDSAT/LC08/C02/T1_L2"
+      landsat9: "LANDSAT/LC09/C02/T1_L2"
+
+# ---------------------------------------------------------------------------
+# Compositing
+# ---------------------------------------------------------------------------
+compositing:
+  method: "median"          # median | mean — applied per pixel across scenes in a month
+  min_valid_scenes: 1       # minimum cloud-free scenes to form a composite
+  # Huertos with fewer valid pixels than this fraction are flagged as unreliable.
+  min_valid_pixel_fraction: 0.5
+
+# ---------------------------------------------------------------------------
+# Indicators
+# ---------------------------------------------------------------------------
+indicators:
+  ndvi:
+    enabled: true
+    # Alert threshold: deviation from 3-year rolling baseline that triggers amber flag.
+    alert_threshold_std: 1.5
+  ndwi:
+    enabled: true
+    alert_threshold_std: 1.5
+  lst:
+    enabled: true
+    # LST source preference when both sensors are available.
+    preferred_source: "landsat"  # landsat | sentinel3
+    alert_threshold_std: 1.5
+
+# ---------------------------------------------------------------------------
+# Alerts
+# ---------------------------------------------------------------------------
+alerts:
+  # Email recipients for monthly summary alerts.
+  # TODO: replace with real addresses before first run.
+  recipients: []
+  # SMTP config — override via environment variables (SMTP_HOST, SMTP_USER, SMTP_PASS).
+  smtp_host: null
+  smtp_port: 587
+
+# ---------------------------------------------------------------------------
+# Climate context layers  (palmeral.ingest.climate)
+# ---------------------------------------------------------------------------
+climate:
+  # Anomaly is computed as value(Y,M) − baseline_mean(M).
+  # baseline_mean(M) uses all available data for calendar month M within
+  # [baseline_start, baseline_end].
+  baseline_start: 1991
+  baseline_end: 2020
+  # Minimum years of data required in the baseline window before anomaly
+  # is reported (fewer → baseline_available: false, anomaly: null).
+  min_baseline_years: 5
+
+  era5land:
+    # ERA5-Land total_precipitation in monthly_averaged_reanalysis is a
+    # mean daily rate (m/day).  Set true to multiply by days_in_month.
+    # Set false if the API ever switches to returning monthly cumulative (m/month).
+    precip_is_daily_rate: true
+    # Degrees to expand the AOI bbox on each side before querying CDS.
+    # Ensures at least one full ERA5-Land grid cell is returned.
+    aoi_buffer_deg: 0.2
+
+  chirps:
+    # CHIRPS v2.0 global monthly COG URL template.
+    # {year} and {month} are substituted (month is zero-padded to 2 digits).
+    url_template: "https://data.chc.ucsb.edu/products/CHIRPS-2.0/global_monthly/cogs/chirps-v2.0.{year}.{month:02d}.cog.tif"
+
+  # Default sources used by 'palmeral-ingest-climate' when not overridden by --source flags.
+  default_precip_source: "era5land"   # era5land | chirps | aemet
+  default_sm_source: "era5land"       # era5land | smap | smos
+
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
+api:
+  host: "0.0.0.0"
+  port: 8000
+  # Set to true to enable CORS for all origins (development only).
+  cors_allow_all: true

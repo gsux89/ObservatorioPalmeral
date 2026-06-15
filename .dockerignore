@@ -1,0 +1,50 @@
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+dist/
+build/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# ── Tests / docs (not needed in the image) ───────────────────────────────────
+tests/
+docs/
+
+# ── Data (mounted at runtime, never baked into image) ────────────────────────
+data/raw/
+data/interim/
+data/processed/
+data/outputs/
+
+# ── Frontend (built by its own Dockerfile) ───────────────────────────────────
+frontend/
+
+# ── Secrets / local config ────────────────────────────────────────────────────
+.env
+.env.*
+*.pem
+*_credentials.json
+service_account*.json
+gee_credentials.json
+
+# ── Git / editor ──────────────────────────────────────────────────────────────
+.git/
+.gitignore
+.github/
+.idea/
+.vscode/
+
+# ── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db

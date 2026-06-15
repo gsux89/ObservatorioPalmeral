@@ -1,0 +1,217 @@
+# config/indicators.yaml
+# Weights, thresholds, and quality gates for all composite indicators.
+#
+# Rules:
+#   - Weights within each indicator MUST sum to 1.0.
+#   - Thresholds are ecological domain-knowledge estimates calibrated for the
+#     Palmeral de Elche (Mediterranean arid/semi-arid, Phoenix dactylifera).
+#     Revise after ≥ 3 full years of data are available.
+#   - All dimensioned quantities carry a comment with the physical unit.
+#   - "scale" values define the ±1 σ normalisation window used to map raw
+#     anomalies into [0, 1].  Increase to make the indicator less sensitive.
+#
+# Validation:
+#   python -m palmeral.indicators._formula --validate
+#
+# Updated: 2026-06-14
+
+version: "1.0"
+
+# ── IVP — Índice de Vitalidad del Palmeral ────────────────────────────────────
+# Range: [0, 1].  Higher = healthier canopy.
+#
+# Formula (inline pseudocode):
+#   ndvi_level_score  = clip((NDVI  − ndvi_min)  / (ndvi_max  − ndvi_min), 0, 1)
+#   ndvi_anom_score   = clip(Δ_NDVI / (2·anomaly_scale) + 0.5,             0, 1)
+#   ndmi_score        = clip((NDMI  − ndmi_min)  / (ndmi_max  − ndmi_min), 0, 1)
+#   IVP = w_ndvi_level·ndvi_level_score + w_ndvi_anom·ndvi_anom_score + w_ndmi·ndmi_score
+#
+vitality:
+  weights:
+    ndvi_level:   0.40   # raw NDVI absolute level   (photosynthetic activity)
+    ndvi_anomaly: 0.35   # NDVI anomaly vs. 36-month rolling baseline
+    ndmi:         0.25   # NDMI leaf water content (B08-B11)
+
+  thresholds:
+    # NDVI level normalisation — values outside these brackets are clipped.
+    ndvi_min:  0.10    # below → bare soil / near-dead palm  (dimensionless)
+    ndvi_max:  0.85    # above → saturated / maximum vigour  (dimensionless)
+
+    # NDVI anomaly normalisation: anomaly = 0 maps to score = 0.5 (neutral).
+    # At ±anomaly_scale the score reaches 0.75 / 0.25.
+    ndvi_anomaly_scale: 0.15  # dimensionless — ≈ 1 σ of typical monthly variability
+
+    # NDMI level normalisation.
+    ndmi_min: -0.20    # severely desiccated / dry vegetation  (dimensionless)
+    ndmi_max:  0.50    # fully hydrated canopy                 (dimensionless)
+
+  # Minimum valid (non-masked) pixel count per huerto to trust the zonal mean.
+  # Huertos below these thresholds contribute to elevated uncertainty.
+  min_valid_pixels:
+    ndvi: 5
+    ndmi: 3
+
+  # How many months of NDVI history are required before the anomaly component
+  # is considered reliable.  Fewer months → anomaly weight redistributed.
+  ndvi_anomaly_min_periods: 12
+
+  # Rolling window (months) used to compute the NDVI baseline.
+  ndvi_anomaly_window: 36
+
+# ── IEH — Índice de Estrés Hídrico ───────────────────────────────────────────
+# Range: [0, 1].  Higher = more water stress.
+#
+# Formula (inline pseudocode):
+#   ndmi_stress   = 1 − clip((NDMI  − ndmi_min)  / (ndmi_max  − ndmi_min), 0, 1)
+#   ndre_stress   = 1 − clip((NDRE  − ndre_min)  / (ndre_max  − ndre_min), 0, 1)
+#   precip_stress = clip(−Δ_precip / precip_scale,                          0, 1)
+#   sm_stress     = clip(−Δ_sm     / sm_scale,                              0, 1)
+#   IEH = w_ndmi·ndmi_stress + w_ndre·ndre_stress
+#       + w_precip·precip_stress + w_sm·sm_stress
+#
+# Note: precipitation and soil-moisture anomalies are AOI-wide (context
+# layers), not per-huerto.  They shift all huertos by the same amount.
+# Set redistribute_missing_climate: true to keep the indicator defined when
+# climate inputs are unavailable.
+#
+water_stress:
+  weights:
+    ndmi:          0.30   # SWIR moisture index  — direct leaf water signal
+    ndre:          0.20   # Red-edge chlorophyll — early water-stress marker
+    precip_anomaly: 0.30  # Regional precipitation deficit
+    sm_anomaly:    0.20   # Regional soil moisture deficit
+
+  thresholds:
+    # NDMI: same as vitality (inverted for stress direction).
+    ndmi_min: -0.20    # dimensionless
+    ndmi_max:  0.50    # dimensionless
+
+    # NDRE range for Phoenix dactylifera canopy.
+    ndre_min: -0.10    # below → severe chlorophyll/water stress  (dimensionless)
+    ndre_max:  0.40    # above → maximum chlorophyll content      (dimensionless)
+
+    # Precipitation anomaly normalisation (Elche average ~280 mm/year → ~23 mm/month).
+    # A −25 mm anomaly (≈ 1 dry month's rainfall missing) maps precip_stress to 1.0.
+    precip_anomaly_scale: 25.0   # mm — maps deficit to full stress in one step
+
+    # ERA5-Land swvl1 anomaly normalisation.
+    # Typical ±1 σ range for an arid Mediterranean site is ±0.04–0.06 m³/m³.
+    sm_anomaly_scale: 0.05       # m³/m³
+
+  min_valid_pixels:
+    ndmi: 3
+    ndre: 3
+
+  # When regional climate inputs (precip, SM) are unavailable, distribute
+  # their combined weight proportionally among the spectral inputs (ndmi, ndre).
+  # Set false to return NaN for the full IEH when climate data is missing.
+  redistribute_missing_climate: true
+
+# ── IET — Índice de Estrés Térmico ───────────────────────────────────────────
+# Range: [0, 1].  Higher = hotter / more thermal stress.
+#
+# Formula (inline pseudocode):
+#   lst_spatial_anom  = LST_huerto − mean(LST_all_huertos)   [°C, current period]
+#   spatial_score     = clip(lst_spatial_anom  / spatial_scale,  0, 1)
+#   temporal_score    = clip(lst_temporal_anom / temporal_scale, 0, 1)
+#   IET = w_spatial·spatial_score + w_temporal·temporal_score
+#
+# When the 36-month temporal baseline is not yet available (< min_baseline_periods
+# of history), temporal weight is reassigned to the spatial component
+# (fallback_spatial_weight = 1.0 means IET = spatial_score only).
+#
+thermal_stress:
+  weights:
+    lst_spatial:  0.40   # how much hotter than AOI mean THIS month
+    lst_temporal: 0.60   # how much hotter than this huerto's own historical mean
+
+  thresholds:
+    # Spatial dispersion: within the ~5×3 km Palmeral, LST spread on a clear
+    # summer afternoon is typically 2–4 °C.
+    lst_spatial_scale:  3.0   # °C — spatial spread normalisation (≈ 1 σ)
+
+    # Temporal variability: year-to-year month-to-month LST variability
+    # for a fixed location in arid Spain: 1–3 °C.
+    lst_temporal_scale: 2.0   # °C — temporal anomaly normalisation (≈ 1 σ)
+
+  min_valid_pixels:
+    # Landsat 30 m (resampled from ~100 m TIRS): 1 pixel is the minimum.
+    # all_touched=true in lst.py ensures small huertos get at least 1 pixel.
+    lst: 1
+
+  # Rolling window and minimum periods for the temporal baseline (same
+  # as palmeral.indicators.lst; duplicated here so the formula is self-
+  # documenting).
+  temporal_baseline_window:   36   # months
+  temporal_baseline_min_periods: 12  # months
+
+  # Weight applied to the spatial component when temporal data is unavailable.
+  # 1.0 → IET = spatial_score only; 0.0 → IET = NaN (not recommended).
+  fallback_spatial_weight: 1.0
+
+# ── IEP — Índice de Estado del Palmeral (top-level composite) ────────────────
+# Range: [0, 1].  Higher = better grove state.
+#
+# Formula:
+#   IEP = w_ivp · IVP + w_ieh · (1 − IEH) + w_iet · (1 − IET)
+#
+# IEH and IET are stress indicators (higher = worse); they are inverted before
+# combination so that all components point in the same health direction.
+#
+# Uncertainty propagation:
+#   uncertainty = max(u_IVP, u_IEH, u_IET) + missing_weight × 0.80
+#   Rationale: the composite is only as reliable as its least-reliable component.
+#   Averaging would wash out real data-quality problems (e.g., a cloud-masked
+#   IVP mixed with a clear-sky IET would produce misleading low uncertainty).
+#
+composite:
+  weights:
+    ivp: 0.40   # vitality is the primary signal — direct contribution
+    ieh: 0.35   # water stress dominates in this arid Mediterranean site
+    iet: 0.25   # thermal stress secondary but ecologically relevant
+
+  status_thresholds:
+    # IEP is health-direction: higher = better state.
+    good:    0.70   # IEP ≥ 0.70 → "good"   (thriving)
+    watch:   0.50   # IEP ≥ 0.50 → "watch"  (within normal range, monitor)
+    concern: 0.30   # IEP ≥ 0.30 → "concern" (degraded, intervention likely needed)
+                    # IEP  < 0.30 → "critical" (failing, field response required)
+
+# ── Alerts — criteria for field-inspection prioritisation ────────────────────
+# palmeral/indicators/alerts.py reads these thresholds.
+#
+# All thresholds are in the natural units of the indicator they reference.
+# Alert severity is normalised to [0, 1] within the module; priority_score is
+# severity × confidence (= 1 − uncertainty), so uncertain alerts rank lower.
+#
+alerts:
+  vegetation_decline:
+    # Flag when IVP has declined persistently over recent months.
+    lookback_months: 3           # number of months to look back for trend
+    min_drop: 0.10               # minimum total IVP drop to trigger (IVP units)
+    slope_threshold: -0.03       # IVP/month; more negative → faster decline
+    max_drop_for_full_severity: 0.30  # IVP drop this large → severity 1.0
+    min_reliable_periods: 2      # min periods with is_reliable=True before flagging
+
+  thermal_stress:
+    iet_threshold: 0.65          # IET ≥ this → thermal stress alert
+
+  moisture_stress:
+    ieh_threshold: 0.60          # IEH ≥ this → moisture stress alert
+
+  composite_critical:
+    iep_threshold: 0.35          # IEP ≤ this → composite critical alert
+
+  # Uncertainty guard: alerts with uncertainty ≥ this value are not suppressed
+  # but are marked needs_verification=True and their why string says so.
+  uncertainty_threshold: 0.40
+
+  # Alerts output directory (relative to project root).
+  output_dir: "data/outputs/alerts"
+
+# ── Output paths ──────────────────────────────────────────────────────────────
+outputs:
+  # Relative to the project root.
+  indicators_dir: "data/outputs/indicators"
+  # CRS for GeoPackage and GeoJSON outputs (web delivery layer).
+  crs: "EPSG:4326"

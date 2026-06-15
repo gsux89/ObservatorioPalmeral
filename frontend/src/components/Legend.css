@@ -1,0 +1,104 @@
+.legend {
+  padding: 16px;
+  border-top: 1px solid var(--gray-100);
+  margin-top: auto;
+  background: var(--white);
+}
+
+.legend__title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gray-500);
+  margin-bottom: 8px;
+}
+
+.legend__indicator {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green-900);
+  margin-bottom: 2px;
+}
+
+.legend__direction {
+  font-size: 11px;
+  color: var(--gray-500);
+  margin-bottom: 12px;
+  font-style: italic;
+}
+
+/* ── Color ramp bar ──────────────────────────────────────────────────────── */
+
+.legend__ramp-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.legend__ramp-bar {
+  flex: 1;
+  height: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(0,0,0,0.08);
+}
+
+.legend__ramp-label {
+  font-size: 10px;
+  color: var(--gray-500);
+  white-space: nowrap;
+}
+
+.legend__ramp-label--low {
+  text-align: right;
+}
+
+/* ── Swatches ─────────────────────────────────────────────────────────────── */
+
+.legend__swatches {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.legend__swatch-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(0,0,0,0.08);
+}
+
+.legend__swatch--nodata {
+  background: #9ca3af;
+}
+
+.legend__swatch-label {
+  font-size: 12px;
+  color: var(--gray-700);
+}
+
+/* ── Note ────────────────────────────────────────────────────────────────── */
+
+.legend__note {
+  font-size: 10px;
+  color: var(--gray-500);
+  line-height: 1.5;
+}
+
+.legend__note code {
+  font-family: 'SF Mono', Consolas, monospace;
+  font-size: 10px;
+  background: var(--gray-100);
+  padding: 0 3px;
+  border-radius: 2px;
+}
