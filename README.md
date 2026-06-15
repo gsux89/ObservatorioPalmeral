@@ -228,6 +228,20 @@ make validate-cfg   # check indicator weight sums
 
 ---
 
+## Documentation
+
+| Guide | Audience |
+|-------|---------|
+| [docs/user-guide.md](docs/user-guide.md) | Citizens, technicians, heritage managers — reading the map, interpreting alerts, submitting observations |
+| [docs/developer-guide.md](docs/developer-guide.md) | Developers — setup, pipeline, API, tests, bulletin, common problems |
+| [docs/deployment.md](docs/deployment.md) | Operators — GitHub Pages, Fly.io/Render, local Docker |
+| [docs/methodology/README.md](docs/methodology/README.md) | Methodology — data acquisition, formulas, alert logic |
+| [docs/indicators/README.md](docs/indicators/README.md) | Indicators — IVP, IEH, IET, IEP definitions with exact weights |
+| [docs/limitations.md](docs/limitations.md) | Limitations — what the platform cannot reliably detect |
+| [docs/README.md](docs/README.md) | Full documentation index |
+
+---
+
 ## Contributing
 
 This is a solo prototype. Issues and suggestions welcome via GitHub Issues.
