@@ -1,22 +1,26 @@
 # Methodology
 
-> Observatorio del Palmeral de Elche · `palmeral/` pipeline
-> This document covers the complete EO processing chain, composite-indicator
-> formulas, and the alert-ranking methodology with its known limitations.
+> Observatorio del Palmeral de Elche · `palmeral/` pipeline  
+> Complete EO processing chain, composite-indicator formulas, and alert-ranking
+> methodology.  All formula constants are sourced from `config/indicators.yaml`
+> and cross-checked against the production code.
 
 ---
 
 ## Table of Contents
 
 1. [Overview](#overview)
-2. [Scene Selection and Cloud Masking](#scene-selection-and-cloud-masking)
-3. [Monthly Compositing](#monthly-compositing)
-4. [Zonal Statistics](#zonal-statistics)
-5. [Baseline Computation](#baseline-computation)
-6. [Composite Indicators](#composite-indicators)
-7. [IEP — Top-level Composite](#iep--top-level-composite)
-8. [Alert Methodology](#alert-methodology)
-9. [Limitations](#limitations)
+2. [Spatial scope and coordinate systems](#spatial-scope-and-coordinate-systems)
+3. [Data acquisition](#data-acquisition)
+4. [Scene Selection and Cloud Masking](#scene-selection-and-cloud-masking)
+5. [Monthly Compositing](#monthly-compositing)
+6. [Spectral indices](#spectral-indices)
+7. [Zonal Statistics](#zonal-statistics)
+8. [Baseline Computation](#baseline-computation)
+9. [Composite Indicators](#composite-indicators)
+10. [IEP — Top-level Composite](#iep--top-level-composite)
+11. [Alert Methodology](#alert-methodology)
+12. [Known code–catalogue divergence](#known-codecatalogue-divergence)
 
 ---
 
@@ -38,21 +42,117 @@ All intermediate and output files follow the naming convention in
 
 ---
 
+## Spatial scope and coordinate systems
+
+AOI bounding box (EPSG:4326): −0.720 °E, 38.255 °N → −0.670 °E, 38.280 °N
+(approximately 5 × 3 km, UNESCO Palmeral de Elche site).
+
+| Stage | CRS | Reason |
+|-------|-----|--------|
+| All raster processing | EPSG:25830 (ETRS89/UTM zone 30N) | Metric, minimises distortion for Spain |
+| Output GeoPackage / GeoJSON | EPSG:4326 (WGS 84) | Web delivery / Leaflet |
+| API responses | EPSG:4326 | GeoJSON standard |
+
+---
+
+## Data acquisition
+
+### Sentinel-2 (optical, 10–20 m)
+
+Scenes are fetched via STAC from Element84 Earth Search v1
+(`sentinel-2-l2a` collection) or Microsoft Planetary Computer.  Only the
+pixels within the AOI bounding box are read using COG HTTP range requests —
+**no full scenes are downloaded**.
+
+Bands loaded for each scene:
+
+| Band | Central λ | Resolution | Role |
+|------|-----------|-----------|------|
+| B03 | 560 nm (Green) | 10 m | NDWI (McFeeters) |
+| B04 | 665 nm (Red) | 10 m | NDVI |
+| B05 | 705 nm (Red Edge 1) | 20 m | NDRE |
+| B08 | 842 nm (NIR broad) | 10 m | NDVI, NDMI, NDRE |
+| B11 | 1610 nm (SWIR 1) | 20 m | NDMI (Gao) |
+| SCL | — | 20 m | Cloud / shadow mask |
+
+Maximum accepted scene-level cloud cover: 70 %
+(`sources.stac.max_cloud_cover` in `config/config.yaml`).
+
+### Landsat 8/9 (thermal, 30 m)
+
+`landsat-c2-l2` collection from Microsoft Planetary Computer (STAC).
+Band `ST_B10` provides Land Surface Temperature, distributed at 30 m (native
+TIRS resolution ≈ 100 m).  Combined Landsat 8 + 9 gives an effective revisit
+of ≈ 8 days.  Path/row covering Elche: 199/033 and 199/034.
+
+LST conversion (applied during ingest):
+```
+LST [K] = DN × 0.00341802 + 149.0
+LST [°C] = LST [K] − 273.15
+```
+
+### ERA5-Land (climate context, ~9 km)
+
+Downloaded from the Copernicus CDS via `cdsapi` (requires `~/.cdsapirc`).
+Two variables are used:
+
+| Variable | CDS name | Native units | Pipeline units |
+|----------|---------|-------------|---------------|
+| Precipitation | `total_precipitation` (tp) | m/day (daily rate) | mm/month (× days × 1000) |
+| Soil moisture | `volumetric_soil_water_layer_1` (swvl1) | m³/m³ | m³/m³ |
+
+The unit conversion for precipitation is controlled by
+`climate.era5land.precip_is_daily_rate: true` in `config.yaml`.
+The ~9 km grid covers the entire Palmeral AOI in approximately 1 cell;
+ERA5-Land values are AOI-wide context, not per-huerto.
+
+### CHIRPS v2.0 (alternative precipitation, ~5 km)
+
+Public COGs served from the UCSB CDN, read via HTTP range requests — no
+authentication required.  Usable as a drop-in alternative to ERA5-Land
+precipitation with `--precip-source chirps`.  Units: mm/month (native).
+
+---
+
 ## Scene Selection and Cloud Masking
 
-**Sentinel-2 L2A**: Scenes are selected from the Copernicus Data Space
-Ecosystem (CDSE) or Google Earth Engine (GEE) using the AOI bounding box.
-Cloud masking uses the Scene Classification Layer (SCL): pixels classified as
-cloud, cloud shadow, or snow (SCL values 3, 8, 9, 10, 11) are masked before
-compositing.
+**Sentinel-2 L2A**: Cloud masking uses the Scene Classification Layer (SCL)
+included in the L2A product.  Pixels are retained only when SCL ∈
+{4 (vegetation), 5 (bare soil), 6 (water), 7 (unclassified)}.
+Cloud, cloud shadow, cirrus, and snow/ice are masked.
 
-**Landsat 8/9 C2 L2**: The QA_PIXEL band is used for cloud/shadow masking
-(bits 1, 3, 4, 5).  Thermal band ST_B10 is converted to Kelvin (scale × 0.00341802 + 149.0)
-and then to Celsius (K − 273.15).
+**Landsat 8/9 C2 L2**: The `QA_PIXEL` band is used for cloud/shadow masking
+(dilated cloud bit 1, cloud bit 3, cloud shadow bit 4, snow/ice bit 5).
 
-**Minimum scene requirement**: At least 1 valid (cloud-free) pixel per huerto
-is required for a period to contribute to the composite.  Months with 0 valid
-pixels for a huerto contribute elevated uncertainty to the composite indicator.
+**Maximum scene-level cloud cover**: 70 % (scenes above this are not queried).
+
+**Minimum scene requirement**: At least 1 valid cloud-free scene is required
+per calendar month to form a composite.  Months with 0 valid scenes for a
+huerto produce no indicator output; the missing period raises uncertainty in
+the IEP composite.
+
+The `valid_pixel_fraction` field in the COG JSON sidecar records what fraction
+of AOI pixels survived masking; composites below ≈ 0.60 should be treated
+with caution.
+
+---
+
+## Spectral indices
+
+All indices are computed from surface-reflectance bands before compositing.
+
+| Index | Formula | Bands | Range | Used in |
+|-------|---------|-------|-------|---------|
+| NDVI | (B08 − B04) / (B08 + B04) | NIR, Red | [−1, 1] | IVP |
+| NDMI | (B08 − B11) / (B08 + B11) | NIR, SWIR-1 | [−1, 1] | IVP, IEH |
+| NDRE | (B08 − B05) / (B08 + B05) | NIR, Red Edge 1 | [−1, 1] | IEH |
+| NDWI | (B03 − B08) / (B03 + B08) | Green, NIR | [−1, 1] | standalone layer |
+
+NDMI (Gao 1996) is the primary leaf-water indicator; it uses SWIR-1 which
+is sensitive to canopy water content.  NDRE is an early stress marker: red-edge
+reflectance responds to chlorophyll depletion before greenness (NDVI) declines
+significantly.  NDWI (McFeeters 1996) is computed as a monitoring layer but
+is **not** an input to any composite indicator — see the divergence note.
 
 ---
 
@@ -277,6 +377,24 @@ row per huerto, showing:
 | `why` | str | Human-readable explanation including threshold values and evidence |
 | `evidence_json` | str | JSON object with key metric values that triggered the alert |
 | `computed_at` | datetime | UTC timestamp of computation |
+
+---
+
+## Known code–catalogue divergence
+
+The entry `processed-ieh-huerto` in `data/catalogue.yaml` describes the IEH
+intermediate layer as "NDWI per huerto … bands B03 and B08" — the McFeeters
+(1996) Green/NIR formula.  The actual IEH composite (`palmeral/indicators/
+water_stress.py`) does **not** use McFeeters NDWI; it uses **NDMI (B08−B11)**
+and **NDRE (B08−B05)** as spectral inputs.
+
+`palmeral.indicators.ndwi` computes McFeeters NDWI as a standalone monitoring
+layer stored under `data/processed/ndwi/`; it is not wired into any composite
+indicator formula.
+
+**Resolution:** the catalogue entry `processed-ieh-huerto` should be updated to
+reflect NDMI + NDRE when the data pipeline is put into operation.  The indicator
+code and `config/indicators.yaml` are correct; the catalogue entry is stale.
 
 ---
 

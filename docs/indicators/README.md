@@ -11,7 +11,7 @@
 1. [IVP — Índice de Vitalidad del Palmeral](#ivp--índice-de-vitalidad-del-palmeral)
 2. [IEH — Índice de Estrés Hídrico](#ieh--índice-de-estrés-hídrico)
 3. [IET — Índice de Estrés Térmico](#iet--índice-de-estrés-térmico)
-4. [IEP — Índice de Estrés de Precipitación](#iep--índice-de-estrés-de-precipitación)
+4. [IEP — Índice de Estado del Palmeral](#iep--índice-de-estado-del-palmeral-top-level-composite)
 5. [Common Output Columns](#common-output-columns)
 6. [Quality and Uncertainty](#quality-and-uncertainty)
 7. [Threshold Calibration Notes](#threshold-calibration-notes)
@@ -363,6 +363,24 @@ To validate that all weights sum to 1.0 after any edit:
 ```bash
 python -m palmeral.indicators._formula --validate
 ```
+
+---
+
+## Known code–catalogue divergence
+
+The entry `processed-ieh-huerto` in `data/catalogue.yaml` describes the IEH
+intermediate layer as "NDWI per huerto, using bands B03 and B08" — the McFeeters
+(1996) Green/NIR water index.  The actual IEH formula in
+`palmeral/indicators/water_stress.py` uses **NDMI (B08−B11)** and **NDRE
+(B08−B05)** as spectral inputs — not NDWI.
+
+`palmeral.indicators.ndwi` does compute McFeeters NDWI as a standalone
+monitoring layer stored at `data/processed/ndwi/`.  That layer is not
+currently wired into any composite indicator.
+
+**Impact:** none on indicator values — the code is correct.  The catalogue
+entry is stale and should be updated to reference NDMI + NDRE when the pipeline
+is put into operation.
 
 ---
 
